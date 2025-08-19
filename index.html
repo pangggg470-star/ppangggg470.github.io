@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>เกษตรพลัส — แพลตฟอร์มการเกษตรครบวงจร</title>
+  <!-- Fonts & Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root{
+      --bg:#0b1f14;         /* ดำอมเขียว */
+      --panel:#12281c;      /* เข้มขึ้น */
+      --card:#163422;       /* การ์ด */
+      --accent:#41c77a;     /* เขียวมิ้นท์ */
+      --accent-2:#9be29f;   /* เขียวอ่อน */
+      --text:#f3fff6;       /* ขาวอมเขียว */
+      --muted:#bfe6cd;      /* ข้อความรอง */
+      --danger:#ff6b6b;
+      --warn:#f7b731;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0; font-family:'Noto Sans Thai', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:var(--text); background:var(--bg);
+    }
+    a{color:var(--accent)}
+    /* NAV */
+    .nav{
+      position:sticky; top:0; z-index:1000; backdrop-filter:saturate(150%) blur(8px);
+      background:linear-gradient(180deg, rgba(18,40,28,.95), rgba(18,40,28,.75));
+      border-bottom:1px solid #1f3b2a;
+    }
+    .nav .inner{
+      max-width:1200px; margin:auto; display:flex; align-items:center; gap:16px; padding:10px 16px;
+    }
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800}
+    .brand i{color:var(--accent)}
+    .nav ul{list-style:none; display:flex; gap:14px; margin:0 0 0 auto; padding:0; flex-wrap:wrap}
+    .nav a{display:inline-block; padding:8px 10px; border-radius:10px; text-decoration:none; color:var(--text); opacity:.95}
+    .nav a:hover{background:#1c3b29}
+
+    /* HERO with video */
+    .hero{position:relative; height:90vh; display:grid; place-items:center; overflow:hidden}
+    .hero video{
+      position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; filter:brightness(.5) saturate(110%);
+    }
+    .hero .overlay{position:absolute; inset:0; background:radial-gradient(ellipse at center, rgba(11,31,20,.25), rgba(11,31,20,.65));}
+    .hero-content{position:relative; z-index:2; text-align:center; padding:0 16px}
+    .hero h1{font-size:clamp(28px, 5vw, 56px); margin:0 0 12px}
+    .hero p{max-width:900px; margin:0 auto 20px; color:var(--muted)}
+    .cta{display:inline-flex; gap:10px}
+    .btn{border:none; padding:12px 16px; border-radius:14px; background:var(--accent); color:#0b2417; font-weight:800; cursor:pointer; box-shadow:0 8px 20px rgba(65,199,122,.25)}
+    .btn.secondary{background:#224b35; color:var(--accent-2); border:1px solid #2a5a3f}
+    .btn:active{transform:translateY(1px)}
+
+    /* SECTION */
+    section{padding:56px 16px}
+    .container{max-width:1200px; margin:auto}
+    h2{font-size:clamp(22px, 3.2vw, 34px); margin:0 0 10px}
+    .sub{color:var(--muted); margin:0 0 20px}
+
+    /* Cards */
+    .grid{display:grid; gap:16px}
+    .g-2{grid-template-columns:repeat(2,1fr)}
+    .g-3{grid-template-columns:repeat(3,1fr)}
+    .g-4{grid-template-columns:repeat(4,1fr)}
+    @media(max-width:1000px){.g-4{grid-template-columns:repeat(2,1fr)} .g-3{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:640px){.g-2,.g-3,.g-4{grid-template-columns:1fr}}
+
+    .card{background:var(--card); border:1px solid #214534; border-radius:18px; padding:16px; box-shadow:0 8px 30px rgba(0,0,0,.15)}
+    .card h3{margin:4px 0 8px}
+    .card .muted{color:var(--muted); font-size:14px}
+
+    /* DASHBOARD */
+    .kpi{display:flex; align-items:center; gap:12px}
+    .kpi i{font-size:22px; color:var(--accent)}
+    .kpi .num{font-size:22px; font-weight:800}
+
+    /* MAP */
+    #map{height:380px; border-radius:16px; overflow:hidden; border:1px solid #214534}
+
+    /* Tables */
+    table{width:100%; border-collapse:collapse}
+    th,td{padding:10px; border-bottom:1px solid #214534; text-align:left}
+    th{background:#1b3a29}
+    tr:hover{background:#1a3526}
+
+    /* Forms */
+    .row{display:grid; gap:12px; grid-template-columns:repeat(4,1fr)}
+    @media(max-width:900px){.row{grid-template-columns:1fr 1fr}}
+    @media(max-width:540px){.row{grid-template-columns:1fr}}
+    input,select,textarea{
+      width:100%; padding:10px 12px; border-radius:12px; border:1px solid #2b5a41; background:#0e2318; color:var(--text)
+    }
+    label{font-size:14px; color:var(--muted)}
+
+    /* Footer */
+    footer{padding:40px 16px; border-top:1px solid #1f3b2a; color:#b0d8c1}
+
+    /* Modal (Login) */
+    .modal{position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.55); z-index:2000}
+    .modal .panel{background:var(--panel); border:1px solid #214534; padding:20px; border-radius:16px; width:min(520px,92vw)}
+
+    /* Chips */
+    .chip{display:inline-flex; align-items:center; gap:8px; background:#113822; border:1px solid #215b3c; padding:6px 10px; border-radius:999px; font-size:12px; color:var(--accent-2)}
+  </style>
+</head>
+<body>
+  <!-- NAV -->
+  <nav class="nav">
+    <div class="inner">
+      <div class="brand"><i class="fa-solid fa-seedling"></i> เกษตรพลัส</div>
+      <ul>
+        <li><a href="#home">หน้าแรก</a></li>
+        <li><a href="#dashboard">แดชบอร์ด</a></li>
+        <li><a href="#farm">จัดการฟาร์ม</a></li>
+        <li><a href="#weather">พยากรณ์ & แผนที่ดิน</a></li>
+        <li><a href="#market">ตลาดดิจิทัล</a></li>
+        <li><a href="#b2b">จับคู่คู่ค้า</a></li>
+        <li><a href="#plant">สารานุกรมพืช</a></li>
+        <li><a href="#tech">เทคโนโลยี</a></li>
+        <li><a href="#community">ชุมชน</a></li>
+        <li><a href="#courses">คอร์ส</a></li>
+      </ul>
+      <button class="btn" id="loginBtn"><i class="fa-solid fa-user"></i>&nbsp;<span id="loginText">เข้าสู่ระบบ</span></button>
+    </div>
+  </nav>
+
+  <!-- HERO / HOME -->
+  <header id="home" class="hero">
+    <!-- วิดีโอพื้นหลัง: เปลี่ยน src เป็นวิดีโอของคุณ (แนะนำ .mp4 5–20 วินาที, loop, ไม่มีเสียง) -->
+    <video autoplay muted playsinline loop poster="https://images.unsplash.com/photo-1501004318641-b39e6451bec6?q=80&w=1400&auto=format&fit=crop">
+      <source src="vidos/7614_Farm_Farmland_1920x1080.mp4" type="video/mp4" />
+      เบราว์เซอร์ของคุณไม่รองรับวิดีโอพื้นหลัง
+    </video>
+    <div class="overlay"></div>
+    <div class="hero-content">
+      <span class="chip"><i class="fa-solid fa-circle-check"></i> พร้อมใช้งานจริง (เดโม่)</span>
+      <h1>เกษตรพลัส — ผู้ช่วยอัจฉริยะสำหรับเกษตรกรยุคใหม่</h1>
+      <p>บริหารฟาร์มแบบเรียลไทม์ พยากรณ์อากาศรายแปลง เชื่อมตลาดโดยตรง วินิจฉัยโรคพืชเบื้องต้น และเรียนรู้ออนไลน์ได้ในที่เดียว</p>
+      <div class="cta">
+        <a class="btn" href="#dashboard"><i class="fa-solid fa-gauge"></i> เข้าสู่แดชบอร์ด</a>
+        <a class="btn secondary" href="#market"><i class="fa-solid fa-store"></i> เริ่มขายผลผลิต</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION: DASHBOARD -->
+  <section id="dashboard">
+    <div class="container">
+      <h2>แดชบอร์ดส่วนตัว</h2>
+      <p class="sub">สรุปภาพรวมฟาร์มของคุณแบบวันต่อวัน — ต้นทุน รายได้ การแจ้งเตือน</p>
+      <div class="grid g-4">
+        <div class="card">
+          <div class="kpi"><i class="fa-solid fa-leaf"></i>
+            <div>
+              <div class="muted">จำนวนแปลง</div>
+              <div class="num" id="kpi-plots">0 แปลง</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="kpi"><i class="fa-solid fa-droplet"></i>
+            <div>
+              <div class="muted">รอบให้น้ำวันนี้</div>
+              <div class="num" id="kpi-irrig">0 ครั้ง</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="kpi"><i class="fa-solid fa-sack-dollar"></i>
+            <div>
+              <div class="muted">กำไรคาดการณ์เดือนนี้</div>
+              <div class="num" id="kpi-profit">฿0</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="kpi"><i class="fa-solid fa-bell"></i>
+            <div>
+              <div class="muted">การแจ้งเตือน</div>
+              <div class="num" id="kpi-alerts">0 รายการ</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:16px">
+        <div class="card">
+          <h3>สรุปต้นทุน-กำไร (เดโม่)</h3>
+          <canvas id="profitChart" height="120"></canvas>
+        </div>
+        <div class="card">
+          <h3>การแจ้งเตือนอัจฉริยะ</h3>
+          <ul id="alertList" class="muted" style="margin:0; padding-left:18px"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: FARM MGMT -->
+  <section id="farm">
+    <div class="container">
+      <h2>ระบบจัดการฟาร์มอัตโนมัติ</h2>
+      <p class="sub">บันทึกแปลง กิจกรรม และต้นทุน พร้อมสถานะปลูก</p>
+      <div class="card" style="margin-bottom:16px">
+        <div class="row">
+          <div>
+            <label>ชื่อแปลง</label>
+            <input id="plotName" placeholder="เช่น แปลงข้าว A"/>
+          </div>
+          <div>
+            <label>ชนิดพืช</label>
+            <select id="cropType">
+              <option>ข้าว</option>
+              <option>อ้อย</option>
+              <option>มันสำปะหลัง</option>
+              <option>ทุเรียน</option>
+              <option>ผักสลัด</option>
+            </select>
+          </div>
+          <div>
+            <label>พื้นที่ (ไร่)</label>
+            <input id="plotArea" type="number" min="0" step="0.1" placeholder="เช่น 5"/>
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button class="btn" id="addPlot"><i class="fa-solid fa-plus"></i> เพิ่มแปลง</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <table>
+          <thead>
+            <tr><th>ชื่อแปลง</th><th>ชนิดพืช</th><th>พื้นที่ (ไร่)</th><th>สถานะ</th><th>จัดการ</th></tr>
+          </thead>
+          <tbody id="plotTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: WEATHER & SOIL MAP -->
+  <section id="weather">
+    <div class="container">
+      <h2>พยากรณ์อากาศ & แผนที่ดินเฉพาะแปลง</h2>
+      <p class="sub">คลิกบนแผนที่เพื่อปักหมุดแปลง ระบบจะแสดงข้อมูลอากาศจำลองและค่าดิน (เดโม่)</p>
+      <div class="grid g-2">
+        <div class="card">
+          <div id="map"></div>
+        </div>
+        <div class="card">
+          <h3>ข้อมูลจุดที่เลือก</h3>
+          <div class="grid g-2">
+            <div>
+              <div class="muted">พิกัด</div>
+              <div id="coords">—</div>
+            </div>
+            <div>
+              <div class="muted">อุณหภูมิ</div>
+              <div id="temp">— °C</div>
+            </div>
+            <div>
+              <div class="muted">ความชื้น</div>
+              <div id="hum">— %</div>
+            </div>
+            <div>
+              <div class="muted">โอกาสฝน</div>
+              <div id="rain">— %</div>
+            </div>
+            <div>
+              <div class="muted">pH ดิน</div>
+              <div id="ph">—</div>
+            </div>
+            <div>
+              <div class="muted">ธาตุอาหาร (N-P-K)</div>
+              <div id="npk">—</div>
+            </div>
+          </div>
+          <p class="muted" style="margin-top:12px">*ข้อมูลเป็นการจำลองเพื่อทดสอบ UI</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: MARKETPLACE -->
+  <section id="market">
+    <div class="container">
+      <h2>ตลาดสินค้าเกษตรดิจิทัล</h2>
+      <p class="sub">ลงขายผลผลิต กำหนดราคา และจัดการคำสั่งซื้อ (เดโม่)</p>
+      <div class="card" style="margin-bottom:16px">
+        <div class="row">
+          <div>
+            <label>สินค้า</label>
+            <input id="prodName" placeholder="เช่น ข้าวหอมมะลิ"/>
+          </div>
+          <div>
+            <label>ราคา (฿/กก.)</label>
+            <input id="prodPrice" type="number" min="0" step="0.1"/>
+          </div>
+          <div>
+            <label>สต็อก (กก.)</label>
+            <input id="prodStock" type="number" min="0" step="1"/>
+          </div>
+          <div>
+            <label>&nbsp;</label>
+            <button class="btn" id="addProd"><i class="fa-solid fa-basket-shopping"></i> ลงขาย</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <table>
+          <thead>
+            <tr><th>สินค้า</th><th>ราคา (฿/กก.)</th><th>สต็อก</th><th>คำสั่งซื้อ</th><th>จัดการ</th></tr>
+          </thead>
+          <tbody id="prodTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: B2B MATCHING -->
+  <section id="b2b">
+    <div class="container">
+      <h2>จับคู่เกษตรกรกับคู่ค้า (B2B)</h2>
+      <p class="sub">กรอกความต้องการ ระบบจะแนะนำผู้ซื้อที่เหมาะสม (เดโม่)</p>
+      <div class="grid g-2">
+        <div class="card">
+          <div class="row">
+            <div>
+              <label>ชนิดผลผลิต</label>
+              <select id="b2bCrop">
+                <option>ข้าว</option>
+                <option>อ้อย</option>
+                <option>มันสำปะหลัง</option>
+                <option>ทุเรียน</option>
+                <option>ผักสลัด</option>
+              </select>
+            </div>
+            <div>
+              <label>ปริมาณ (ตัน)</label>
+              <input id="b2bQty" type="number" min="1" step="1"/>
+            </div>
+            <div>
+              <label>จังหวัด</label>
+              <input id="b2bProv" placeholder="เช่น สุพรรณบุรี"/>
+            </div>
+            <div>
+              <label>&nbsp;</label>
+              <button class="btn" id="matchBtn"><i class="fa-solid fa-magnifying-glass"></i> ค้นหาคู่ค้า</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>ผลลัพธ์</h3>
+          <ul id="b2bList" class="muted" style="margin:0; padding-left:18px"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: PLANT ENCYCLOPEDIA -->
+  <section id="plant">
+    <div class="container">
+      <h2>สารานุกรมพืชผลอัจฉริยะ (เดโม่ AI)</h2>
+      <p class="sub">เลือกอาการเบื้องต้นเพื่อรับคำแนะนำ หรืออัปโหลดรูป (เดโม่ ไม่วิเคราะห์ภาพจริง)</p>
+      <div class="grid g-2">
+        <div class="card">
+          <div class="row">
+            <div>
+              <label>ชนิดพืช</label>
+              <select id="aiCrop">
+                <option>ข้าว</option>
+                <option>มะเขือเทศ</option>
+                <option>ทุเรียน</option>
+                <option>ผักสลัด</option>
+              </select>
+            </div>
+            <div>
+              <label>อาการ</label>
+              <select id="aiSymptom">
+                <option>ใบเหลือง</option>
+                <option>ใบเป็นจุดดำ</option>
+                <option>รากเน่า</option>
+                <option>ยอดเหี่ยว</option>
+              </select>
+            </div>
+            <div>
+              <label>อัปโหลดรูป (ไม่บังคับ)</label>
+              <input id="aiImage" type="file" accept="image/*" />
+            </div>
+            <div>
+              <label>&nbsp;</label>
+              <button class="btn" id="aiDiagnose"><i class="fa-solid fa-stethoscope"></i> วินิจฉัย</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>คำแนะนำ</h3>
+          <div id="aiResult" class="muted">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: TECH SHOWCASE -->
+  <section id="tech">
+    <div class="container">
+      <h2>เทคโนโลยี & นวัตกรรมการเกษตร</h2>
+      <p class="sub">สำรวจอุปกรณ์ แพลตฟอร์ม และระบบชลประทานอัจฉริยะ</p>
+      <div class="grid g-3">
+        <div class="card">
+          <h3><i class="fa-solid fa-helicopter"></i> โดรนพ่นปุ๋ย/ยา</h3>
+          <p class="muted">ครอบคลุมพื้นที่เร็ว ลดแรงงาน และใช้สารอย่างแม่นยำ</p>
+          <button class="btn secondary" onclick="alert('เดโม่: เปิดหน้ารายละเอียดโดรน')">ดูรายละเอียด</button>
+        </div>
+        <div class="card">
+          <h3><i class="fa-solid fa-droplet"></i> น้ำหยดอัจฉริยะ</h3>
+          <p class="muted">ควบคุมผ่านมือถือ ตั้งรอบให้น้ำอัตโนมัติจากความชื้นดิน</p>
+          <button class="btn secondary" onclick="alert('เดโม่: เปิดหน้าระบบน้ำหยด')">ดูรายละเอียด</button>
+        </div>
+        <div class="card">
+          <h3><i class="fa-solid fa-tractor"></i> เครื่องจักรกล</h3>
+          <p class="muted">เครื่องปลูก เก็บเกี่ยว และไถพรวนแบบประสิทธิภาพสูง</p>
+          <button class="btn secondary" onclick="alert('เดโม่: เปิดหน้ารายการเครื่องจักร')">ดูรายละเอียด</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: COMMUNITY -->
+  <section id="community">
+    <div class="container">
+      <h2>ชุมชนเกษตรกร & ผู้เชี่ยวชาญ</h2>
+      <p class="sub">ถาม-ตอบ แลกเปลี่ยนประสบการณ์ ใช้งานง่าย</p>
+      <div class="grid g-2">
+        <div class="card">
+          <div class="row">
+            <div style="grid-column:1/-1">
+              <label>ตั้งคำถาม/แบ่งปันประสบการณ์</label>
+              <textarea id="postText" rows="3" placeholder="พิมพ์ที่นี่..."></textarea>
+            </div>
+            <div>
+              <label>&nbsp;</label>
+              <button class="btn" id="postBtn"><i class="fa-solid fa-paper-plane"></i> โพสต์</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>ฟีดล่าสุด</h3>
+          <div id="feed" class="muted">ยังไม่มีโพสต์</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION: COURSES -->
+  <section id="courses">
+    <div class="container">
+      <h2>หลักสูตรการเกษตรออนไลน์</h2>
+      <p class="sub">เรียนฟรี (เดโม่) และรับประกาศนียบัตรเมื่อจบคอร์ส</p>
+      <div class="grid g-3">
+        <div class="card">
+          <h3>เกษตรอินทรีย์ตั้งแต่ศูนย์</h3>
+          <p class="muted">4 ชั่วโมง • ระดับพื้นฐาน</p>
+          <button class="btn" onclick="enroll('เกษตรอินทรีย์ตั้งแต่ศูนย์')"><i class="fa-solid fa-graduation-cap"></i> ลงทะเบียน</button>
+        </div>
+        <div class="card">
+          <h3>การตลาดดิจิทัลสำหรับเกษตรกร</h3>
+          <p class="muted">3 ชั่วโมง • สร้างร้านค้าออนไลน์</p>
+          <button class="btn" onclick="enroll('การตลาดดิจิทัลสำหรับเกษตรกร')"><i class="fa-solid fa-graduation-cap"></i> ลงทะเบียน</button>
+        </div>
+        <div class="card">
+          <h3>ชลประทานอัจฉริยะ & IoT</h3>
+          <p class="muted">5 ชั่วโมง • ใช้งานจริง</p>
+          <button class="btn" onclick="enroll('ชลประทานอัจฉริยะ & IoT')"><i class="fa-solid fa-graduation-cap"></i> ลงทะเบียน</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="grid g-3">
+        <div>
+          <div class="brand"><i class="fa-solid fa-seedling"></i> เกษตรพลัส</div>
+          <p class="muted">แพลตฟอร์มการเกษตรครบวงจรเพื่ออนาคต สร้างเพื่อเกษตรกรไทย</p>
+        </div>
+        <div>
+          <h4>ติดต่อเรา</h4>
+          <p class="muted">อีเมล: hello@agriplus.local<br/>โทร: 02-000-0000</p>
+        </div>
+        <div>
+          <h4>ลิงก์ด่วน</h4>
+          <p><a href="#market">เริ่มขายผลผลิต</a><br/><a href="#courses">ลงทะเบียนเรียน</a></p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- LOGIN MODAL -->
+  <div class="modal" id="loginModal">
+    <div class="panel">
+      <h3 style="margin-top:0">เข้าสู่ระบบ</h3>
+      <p class="muted">เดโม่: พิมพ์ชื่อเล่นเพื่อเข้าสู่ระบบ</p>
+      <div class="row">
+        <div style="grid-column:1/-1">
+          <label>ชื่อผู้ใช้</label>
+          <input id="loginName" placeholder="เช่น ลุงสมชาย" />
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button class="btn" id="doLogin">เข้าสู่ระบบ</button>
+        </div>
+        <div>
+          <label>&nbsp;</label>
+          <button class="btn secondary" id="closeLogin">ยกเลิก</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Utilities ----------
+    const $ = (s)=>document.querySelector(s);
+    const $$ = (s)=>document.querySelectorAll(s);
+    const store = {
+      get(key, def){try{return JSON.parse(localStorage.getItem(key)) ?? def}catch{return def}},
+      set(key, val){localStorage.setItem(key, JSON.stringify(val))}
+    };
+
+    // ---------- Login Demo ----------
+    const loginBtn = $('#loginBtn');
+    const loginText = $('#loginText');
+    const loginModal = $('#loginModal');
+
+    function refreshLogin(){
+      const user = store.get('user', null);
+      loginText.textContent = user? `สวัสดี, ${user.name}` : 'เข้าสู่ระบบ';
+    }
+    refreshLogin();
+
+    loginBtn.addEventListener('click', ()=>{ loginModal.style.display='grid'; $('#loginName').focus(); });
+    $('#closeLogin').addEventListener('click', ()=> loginModal.style.display='none');
+    $('#doLogin').addEventListener('click', ()=>{
+      const name = $('#loginName').value.trim();
+      if(!name){ alert('กรุณากรอกชื่อ'); return }
+      store.set('user', {name});
+      loginModal.style.display='none';
+      refreshLogin();
+      pushAlert(`ยินดีต้อนรับ ${name}! ระบบพร้อมทำงาน`);
+    });
+
+    // ---------- Dashboard Demo ----------
+    const alerts = store.get('alerts', []);
+    function pushAlert(msg){
+      alerts.unshift({msg, ts: new Date().toLocaleString('th-TH')});
+      store.set('alerts', alerts);
+      renderAlerts();
+    }
+    function renderAlerts(){
+      const ul = $('#alertList');
+      if(alerts.length===0){ ul.innerHTML = '<li>ยังไม่มีการแจ้งเตือน</li>'; return }
+      ul.innerHTML = alerts.map(a=>`<li>${a.msg} <span class="muted">(${a.ts})</span></li>`).join('');
+      $('#kpi-alerts').textContent = alerts.length + ' รายการ';
+    }
+    renderAlerts();
+
+    // Profit chart (random demo)
+    const ctx = document.getElementById('profitChart');
+    const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    const cost = months.map(()=>Math.round(2000+Math.random()*3000));
+    const revenue = months.map((_,i)=>cost[i]+Math.round(1000+Math.random()*4000));
+    const profit = revenue.map((r,i)=>r-cost[i]);
+    const totalProfit = profit.reduce((a,b)=>a+b,0);
+    $('#kpi-profit').textContent = '฿'+ totalProfit.toLocaleString('th-TH');
+    new Chart(ctx, {
+      type:'line',
+      data:{labels:months, datasets:[
+        {label:'ต้นทุน', data:cost, tension:.3},
+        {label:'รายได้', data:revenue, tension:.3},
+        {label:'กำไร', data:profit, tension:.3}
+      ]},
+      options:{responsive:true, plugins:{legend:{display:true}}, scales:{y:{beginAtZero:true}}}
+    });
+
+    // ---------- Farm Management ----------
+    const plots = store.get('plots', []);
+    function renderPlots(){
+      const tb = $('#plotTable');
+      if(plots.length===0){ tb.innerHTML = '<tr><td colspan="5" class="muted">ยังไม่มีแปลง เพิ่มด้านบน</td></tr>'; }
+      else{
+        tb.innerHTML = plots.map((p,i)=>`
+          <tr>
+            <td>${p.name}</td>
+            <td>${p.crop}</td>
+            <td>${p.area}</td>
+            <td>${p.status??'กำลังปลูก'}</td>
+            <td>
+              <button class="btn secondary" onclick="updateStatus(${i})">เปลี่ยนสถานะ</button>
+              <button class="btn" style="background:var(--danger); color:white" onclick="delPlot(${i})"><i class='fa-solid fa-trash'></i></button>
+            </td>
+          </tr>`).join('');
+      }
+      $('#kpi-plots').textContent = plots.length + ' แปลง';
+      const irrig = Math.max(0, Math.min(5, Math.round(plots.length * (Math.random()*1.5))));
+      $('#kpi-irrig').textContent = irrig + ' ครั้ง';
+    }
+    renderPlots();
+
+    $('#addPlot').addEventListener('click', ()=>{
+      const name = $('#plotName').value.trim();
+      const crop = $('#cropType').value;
+      const area = parseFloat($('#plotArea').value||'0');
+      if(!name || !area){ alert('กรอกชื่อแปลงและพื้นที่'); return }
+      plots.push({name, crop, area, status:'กำลังปลูก'});
+      store.set('plots', plots); renderPlots();
+      $('#plotName').value=''; $('#plotArea').value='';
+      pushAlert(`เพิ่มแปลง ${name} (${crop}) เรียบร้อย`);
+    });
+    window.delPlot = (i)=>{ if(confirm('ลบแปลงนี้?')){ plots.splice(i,1); store.set('plots', plots); renderPlots(); } };
+    window.updateStatus = (i)=>{
+      const next = { 'กำลังปลูก':'พร้อมเก็บเกี่ยว', 'พร้อมเก็บเกี่ยว':'เก็บเกี่ยวแล้ว', 'เก็บเกี่ยวแล้ว':'กำลังปลูก' };
+      plots[i].status = next[plots[i].status] || 'กำลังปลูก';
+      store.set('plots', plots); renderPlots();
+      pushAlert(`อัปเดตสถานะแปลง ${plots[i].name} → ${plots[i].status}`);
+    }
+
+    // ---------- Map + Weather/Soil (Demo) ----------
+    const map = L.map('map').setView([15.8700, 100.9925], 6); // Thailand
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+    let marker;
+    function randomRange(min,max){ return Math.round((min + Math.random()*(max-min))*10)/10 }
+    function setPoint(latlng){
+      if(marker) marker.remove();
+      marker = L.marker(latlng).addTo(map);
+      const temp = randomRange(24,36), hum = randomRange(45,95), rain = randomRange(0,90);
+      const ph = randomRange(5.0,7.5);
+      const npk = [randomRange(5,15), randomRange(5,15), randomRange(5,15)];
+      $('#coords').textContent = latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5);
+      $('#temp').textContent = temp+' °C';
+      $('#hum').textContent = hum+' %';
+      $('#rain').textContent = rain+' %';
+      $('#ph').textContent = ph;
+      $('#npk').textContent = `${npk[0]} - ${npk[1]} - ${npk[2]}`;
+      marker.bindPopup(`<b>จุดแปลง</b><br>อุณหภูมิ ${temp}°C<br>pH ${ph}`).openPopup();
+    }
+    map.on('click', (e)=> setPoint(e.latlng));
+
+    // ---------- Marketplace ----------
+    const products = store.get('products', []);
+    function renderProducts(){
+      const tb = $('#prodTable');
+      if(products.length===0){ tb.innerHTML = '<tr><td colspan="5" class="muted">ยังไม่มีสินค้า</td></tr>'; return }
+      tb.innerHTML = products.map((p,i)=>`
+        <tr>
+          <td>${p.name}</td>
+          <td>฿${(+p.price).toLocaleString('th-TH')}</td>
+          <td>${p.stock} กก.</td>
+          <td>${p.orders||0}</td>
+          <td>
+            <button class="btn" onclick="orderProd(${i})"><i class='fa-solid fa-cart-plus'></i> สั่งซื้อ 10 กก.</button>
+            <button class="btn" style="background:var(--danger); color:white" onclick="delProd(${i})"><i class='fa-solid fa-trash'></i></button>
+          </td>
+        </tr>`).join('');
+    }
+    renderProducts();
+
+    $('#addProd').addEventListener('click', ()=>{
+      const name=$('#prodName').value.trim();
+      const price=parseFloat($('#prodPrice').value||'0');
+      const stock=parseInt($('#prodStock').value||'0');
+      if(!name||!price||!stock){ alert('กรอกข้อมูลสินค้าให้ครบ'); return }
+      products.push({name, price, stock, orders:0});
+      store.set('products', products); renderProducts();
+      $('#prodName').value=''; $('#prodPrice').value=''; $('#prodStock').value='';
+      pushAlert(`ลงขายสินค้า ${name} เรียบร้อย`);
+    });
+    window.delProd = (i)=>{ if(confirm('ลบสินค้านี้?')){ products.splice(i,1); store.set('products', products); renderProducts(); } };
+    window.orderProd = (i)=>{
+      const p = products[i];
+      if(p.stock<10){ alert('สต็อกไม่พอ'); return }
+      p.stock -= 10; p.orders = (p.orders||0)+1;
+      store.set('products', products); renderProducts();
+    };
+
+    // ---------- B2B Matching (simple rules) ----------
+    const buyersDB = [
+      {name:'โรงสีสุขุมวิท', crops:['ข้าว'], provs:['สุพรรณบุรี','อ่างทอง','ชัยนาท']},
+      {name:'โรงงานน้ำตาลอีสาน', crops:['อ้อย'], provs:['ขอนแก่น','อุดรธานี','มหาสารคาม']},
+      {name:'ผู้ส่งออกผลไม้ใต้', crops:['ทุเรียน'], provs:['จันทบุรี','ระยอง','ชุมพร']},
+      {name:'ผู้รวบรวมมันสำปะหลัง', crops:['มันสำปะหลัง'], provs:['นครราชสีมา','ชัยภูมิ','ขอนแก่น']},
+      {name:'ซูเปอร์มาร์เก็ตกรีนมาร์ท', crops:['ผักสลัด','มะเขือเทศ'], provs:['กรุงเทพมหานคร','ปทุมธานี','นนทบุรี']},
+    ];
+    $('#matchBtn').addEventListener('click', ()=>{
+      const crop = $('#b2bCrop').value; const qty = parseInt($('#b2bQty').value||'0'); const prov = $('#b2bProv').value.trim();
+      if(!qty||!prov){ alert('กรอกปริมาณและจังหวัด'); return }
+      const res = buyersDB.filter(b=>b.crops.includes(crop) && (prov==='' || b.provs.includes(prov)));
+      const list = $('#b2bList');
+      if(res.length===0){ list.innerHTML = '<li>ไม่พบคู่ค้าที่เหมาะสม ลองเปลี่ยนจังหวัด</li>'; return }
+      list.innerHTML = res.map(b=>`<li><b>${b.name}</b> — ต้องการ ${crop} รายสัปดาห์ • พื้นที่: ${b.provs.join(', ')}<br><button class='btn' onclick="alert('ส่งข้อเสนอไปยัง ${b.name} แล้ว')">ติดต่อ</button></li>`).join('');
+    });
+
+    // ---------- Plant AI (rule-based demo) ----------
+    const adviceRules = {
+      'ใบเหลือง': 'อาจขาดธาตุไนโตรเจน ตรวจ N ในดิน เพิ่มปุ๋ยไนโตรเจนเล็กน้อย และเฝ้าดู 7 วัน',
+      'ใบเป็นจุดดำ': 'เสี่ยงโรคเชื้อรา ตัดใบที่เป็นมาก ระบายอากาศ และพ่นชีวภัณฑ์ Trichoderma',
+      'รากเน่า': 'ลดการให้น้ำ ปรับปรุงการระบายน้ำ ใส่เชื้อไตรโคเดอร์มา บริเวณโคนต้น',
+      'ยอดเหี่ยว': 'ตรวจเพลี้ย/หนอน ใช้กาวดักแมลง และบำรุงโพแทสเซียมเพิ่มความแข็งแรง'
+    };
+    $('#aiDiagnose').addEventListener('click', ()=>{
+      const crop = $('#aiCrop').value; const sym = $('#aiSymptom').value;
+      $('#aiResult').innerHTML = `<b>${crop}</b>: ${adviceRules[sym]}<br><span class='muted'>*เดโม่เชิงกฎ ไม่ใช่ผลวิเคราะห์จากภาพจริง</span>`;
+    });
+
+    // ---------- Community ----------
+    const posts = store.get('posts', []);
+    function renderFeed(){
+      const box = $('#feed');
+      if(posts.length===0){ box.textContent = 'ยังไม่มีโพสต์'; return }
+      box.innerHTML = posts.map(p=>`<div style='margin:10px 0; padding:10px; background:#133421; border:1px solid #214534; border-radius:12px'>
+        <div><b>${p.user||'ผู้ใช้งาน'}</b> <span class='muted'>• ${p.ts}</span></div>
+        <div>${p.text}</div>
+      </div>`).join('');
+    }
+    renderFeed();
+    $('#postBtn').addEventListener('click', ()=>{
+      const text = $('#postText').value.trim(); if(!text){ alert('พิมพ์ข้อความก่อนโพสต์'); return }
+      const user = store.get('user', {name:'ผู้ใช้งาน'});
+      posts.unshift({text, ts:new Date().toLocaleString('th-TH'), user:user.name});
+      store.set('posts', posts); $('#postText').value=''; renderFeed();
+    });
+
+    // ---------- Courses ----------
+    function enroll(name){
+      alert('ลงทะเบียนคอร์ส '+ name +' เรียบร้อย!');
+      pushAlert('คุณลงทะเบียนคอร์ส: '+name);
+    }
+    window.enroll = enroll;
+  </script>
+</body>
+</html>
